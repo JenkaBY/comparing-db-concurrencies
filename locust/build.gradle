@@ -1,0 +1,65 @@
+plugins {
+    id 'base'
+    id 'com.pswidersk.python-plugin' version '3.2.6'
+}
+
+group = 'com.epam.intromicroservice'
+version = '1.0.0'
+
+def venvDir = file("${buildDir}/venv")
+def pythonExt = project.extensions.findByName('python')
+def pythonBin = (pythonExt != null && project.hasProperty('python')) ? project.property('python') : (System.getenv('PYTHON') ?: 'python')
+
+tasks.register('createVenv') {
+    doLast {
+        if (!venvDir.exists()) {
+            exec {
+                commandLine pythonBin, '-m', 'venv', venvDir.absolutePath
+            }
+        }
+    }
+}
+
+tasks.register('pipInstall') {
+    dependsOn 'createVenv'
+    doLast {
+        def pip = venvDir.toPath().resolve(System.getProperty('os.name').toLowerCase().contains('windows') ? 'Scripts/pip' : 'bin/pip').toFile().absolutePath
+        exec {
+            commandLine pip, 'install', '-r', file('requirements.txt').absolutePath
+        }
+    }
+}
+
+tasks.register('runLocust') {
+    group = 'verification'
+    description = 'Run locust headless using the project requirements'
+    dependsOn 'pipInstall'
+    doLast {
+        def pythonExec = venvDir.toPath().resolve(System.getProperty('os.name').toLowerCase().contains('windows') ? 'Scripts/python' : 'bin/python').toFile().absolutePath
+        def strategy = project.hasProperty('strategy') ? project.property('strategy') : 'pessimistic'
+        def users = project.hasProperty('users') ? project.property('users') : '50'
+        def spawnRate = project.hasProperty('spawnRate') ? project.property('spawnRate') : '10'
+        def duration = project.hasProperty('duration') ? project.property('duration') : '2m'
+        exec {
+            commandLine pythonExec, '-m', 'locust', '-f', 'src/locustfile.py', '--headless', '-u', users, '-r', spawnRate, '-t', duration
+            environment 'STRATEGY', strategy
+            environment 'LOCUST_HOST', project.hasProperty('host') ? project.property('host') : 'http://localhost:8079'
+        }
+    }
+}
+
+tasks.register('runLocustUI') {
+    group = 'application'
+    description = 'Run locust UI (interactive)'
+    dependsOn 'pipInstall'
+    doLast {
+        def pythonExec = venvDir.toPath().resolve(System.getProperty('os.name').toLowerCase().contains('windows') ? 'Scripts/python' : 'bin/python').toFile().absolutePath
+        def strategy = project.hasProperty('strategy') ? project.property('strategy') : 'pessimistic'
+        exec {
+            commandLine pythonExec, '-m', 'locust', '-f', 'src/locustfile.py'
+            environment 'STRATEGY', strategy
+            environment 'LOCUST_HOST', project.hasProperty('host') ? project.property('host') : 'http://localhost:8079'
+        }
+    }
+}
+

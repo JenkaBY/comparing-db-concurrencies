@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: db-lock-benchmark
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/lockbench}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        transfer.latency: true
+      percentiles:
+        transfer.latency: 0.5,0.95,0.99
+
+benchmark:
+  serializable:
+    max-retries: 5
+    initial-backoff: 50ms
+  redlock:
+    wait-duration: 3s
+    lease-duration: 10s
+  redis:
+    address: ${BENCHMARK_REDIS_ADDRESS:redis://localhost:6379}
